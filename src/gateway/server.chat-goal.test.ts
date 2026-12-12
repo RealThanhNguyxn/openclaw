@@ -483,7 +483,7 @@ describe("Goal chat admission and continuation", () => {
     await expectNoDispatch();
   });
 
-  it("refuses a Goal start on a session that reset would replace", async () => {
+  it("keeps the new Goal through reply setup after idle expiry", async () => {
     const expiredAt = Date.now() - 120_000;
     const previousSessionConfig = testState.sessionConfig;
     testState.sessionConfig = { reset: { mode: "idle", idleMinutes: 1 } };
@@ -500,15 +500,46 @@ describe("Goal chat admission and continuation", () => {
         },
       });
       await prepareGatewayReplyRuntimeForTest({ force: true });
-      const response = await rpc("chat.send", goalStart("Keep this Goal across the reset"));
-      expect(response.mock.calls[0]?.[0]).toBe(false);
-      expect(response.mock.calls[0]?.[2]).toMatchObject({ code: "INVALID_REQUEST" });
-      expect(loadSessionEntry(scope())?.goal).toBeUndefined();
-      await expectNoDispatch();
+      const objective = "Resume the investigation";
+      await rpc("chat.send", goalStart(objective));
+      await waitForDispatchEnd();
+      expect(loadSessionEntry(scope())).toMatchObject({ sessionId, goal: { objective } });
+      expect(runEmbeddedAgent.mock.calls[0]?.[0].prompt).toContain(objective);
     } finally {
       testState.sessionConfig = previousSessionConfig;
     }
   });
+
+  it.each(["active", "paused"])(
+    "delivers a queued Resume note only if the goal stays active (%s)",
+    async (status) => {
+      const note = "Check the receipt before proceeding";
+      await withHeldModel(async () => {
+        await rpc("chat.send", goalStart("Review the delivery"));
+        await waitForModelRun();
+        const target = { sessionKey, sessionId, goalId: loadSessionEntry(scope())?.goal?.id };
+        const update = (action: string) =>
+          rpc("sessions.goal.update", {
+            ...target,
+            action,
+            operationId: randomUUID(),
+            issuedAtMs: Date.now(),
+            ...(action === "resume" ? { note } : {}),
+          });
+        await update("pause");
+        expect((await update("resume")).mock.calls[0]?.[0]).toBe(true);
+        if (status === "paused") {
+          await update("pause");
+        }
+        expect(runEmbeddedAgent).toHaveBeenCalledOnce();
+      });
+      if (status === "paused") {
+        expect(runEmbeddedAgent).toHaveBeenCalledOnce();
+      } else {
+        expect(runEmbeddedAgent.mock.calls[1]?.[0].prompt).toContain(note);
+      }
+    },
+  );
 
   registerGoalChatOperationCollisionCases({
     scope,

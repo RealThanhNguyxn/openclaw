@@ -576,7 +576,7 @@ export function assertChatSendExclusiveAdmission(
   request: NormalizedChatSendRequest,
   session: PreparedChatSendSession,
 ): void {
-  if (!request.goalContinuation && !request.providerReviewAcknowledgment) {
+  if (!request.providerReviewAcknowledgment) {
     return;
   }
   const { storePath, sessionKey, backingSessionId, activeRunScopeKey } = session;
@@ -591,11 +591,7 @@ export function assertChatSendExclusiveAdmission(
       agentId: session.agentId,
     })
   ) {
-    throw new Error(
-      request.providerReviewAcknowledgment
-        ? "The session still has active work. Review its status before continuing."
-        : "goal-session-busy",
-    );
+    throw new Error("The session still has active work. Review its status before continuing.");
   }
 }
 

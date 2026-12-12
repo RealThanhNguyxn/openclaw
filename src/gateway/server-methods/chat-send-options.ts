@@ -4,7 +4,7 @@ import type { createGatewayChatUserTurnController } from "./chat-user-turn-recor
 
 export type ChatSendInternalOptions = {
   providerReviewAcknowledgment?: ProviderReviewAcknowledgment;
-  goalContinuation?: true;
+  goalContinuation?: { id: string; objective?: string };
   trustedSystemInput?: boolean;
   /** Source-authorized literal human input, restricted to this exact live backend. */
   activeSteer?: { runId: string; profileId: string };

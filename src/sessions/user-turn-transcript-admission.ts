@@ -35,6 +35,8 @@ export type UserTurnPromptReactionSource = Readonly<{
 type AdmissionOwner = {
   /** An unstaged Gateway ACK already accepted the input; later persistence isn't another input. */
   markInputAccepted: () => void;
+  resumeGoal?: { id: string; objective?: string };
+  onApprovedInput?: (receipt: TranscriptEntryAnchor) => Promise<void>;
   onOriginalInputCommitted?: (anchor: TranscriptEntryAnchor) => void;
   prepareMentionInvitation?: (
     message: PersistedUserTurnMessage,
